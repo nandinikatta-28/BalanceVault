@@ -1,0 +1,25 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Install BalanceVault frontend dependencies",
+			"type": "shell",
+			"command": "Set-Location E:\\BalanceVault\\frontend; npm.cmd install",
+			"args": [],
+			"isBackground": false
+		},
+		{
+			"label": "Build BalanceVault frontend",
+			"type": "shell",
+			"command": "Set-Location E:\\BalanceVault\\frontend; npm.cmd run build",
+			"isBackground": false
+		},
+		{
+			"label": "Run BalanceVault frontend",
+			"type": "shell",
+			"command": "Set-Location E:\\BalanceVault\\frontend; npm.cmd run dev -- --host 127.0.0.1",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

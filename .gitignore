@@ -1,0 +1,26 @@
+﻿# Environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+build/
+coverage/
+.vite/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local databases
+*.sqlite
+*.sqlite3

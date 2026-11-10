@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("MIGRATION_DATABASE_URL")
+}
+
+enum AccessRole {
+  USER
+  ADMIN
+
+  @@map("access_role")
+}
+
+enum OnboardingStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+
+  @@map("onboarding_status")
+}
+
+model User {
+  id                    String       @id @default(uuid()) @db.Uuid
+  email                 String       @unique @db.VarChar(320)
+  passwordHash          String       @db.VarChar(255)
+  displayName           String       @db.VarChar(120)
+  role                  AccessRole   @default(USER)
+  isActive              Boolean      @default(true)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(6)
+  onboarding            Onboarding?
+  auditEvents           AuditLog[]   @relation("AuditActor")
+  reviewedOnboardings   Onboarding[] @relation("OnboardingReviewer")
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model Onboarding {
+  id             String           @id @default(uuid()) @db.Uuid
+  userId         String           @unique @db.Uuid
+  firstName      String           @db.VarChar(80)
+  lastName       String           @db.VarChar(80)
+  phone          String           @db.VarChar(32)
+  dateOfBirth    DateTime         @db.Date
+  addressLine1   String           @db.VarChar(160)
+  addressLine2   String?          @db.VarChar(160)
+  city           String           @db.VarChar(100)
+  region         String           @db.VarChar(100)
+  postalCode     String           @db.VarChar(20)
+  countryCode    String           @db.Char(2)
+  status         OnboardingStatus @default(DRAFT)
+  submittedAt    DateTime?        @db.Timestamptz(6)
+  reviewedAt     DateTime?        @db.Timestamptz(6)
+  reviewerId     String?          @db.Uuid
+  reviewNote     String?          @db.VarChar(500)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reviewer       User?            @relation("OnboardingReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("onboardings")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorUserId  String?  @db.Uuid
+  action       String   @db.VarChar(100)
+  resourceType String   @db.VarChar(100)
+  resourceId   String?  @db.VarChar(100)
+  metadata     Json     @default("{}")
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  actor        User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
+}
