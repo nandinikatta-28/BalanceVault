@@ -13,12 +13,13 @@ redisTests('Redis-backed rate limiting', () => {
   let app;
   const prefix = `balancevault-integration-${process.pid}`;
 
-  before(() => {
+  before(async () => {
     redis = new Redis(redisUrl, {
       lazyConnect: true,
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false
     });
+    await redis.connect();
     app = createApp({
       prisma: { $queryRaw: async () => [{ '?column?': 1 }] },
       redis,
