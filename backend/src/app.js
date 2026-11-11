@@ -7,12 +7,16 @@ import { createHealthRouter } from './routes/health.routes.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createOnboardingRouter } from './routes/onboarding.routes.js';
+import cors from 'cors';
 
 export function createApp({ prisma, redis, config, rateLimiters }) {
   const app = express();
   const limits = rateLimiters ?? createRateLimiters(redis);
 
   app.disable('x-powered-by');
+  app.use(cors({
+    origin: config.FRONTEND_ORIGIN ?? false
+  }));
   app.use(helmet());
   app.use(express.json({ limit: '16kb' }));
   app.use((request, response, next) => {

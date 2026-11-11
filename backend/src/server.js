@@ -4,7 +4,7 @@ import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 
 const app = createApp({ prisma, redis, config: env });
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log(JSON.stringify({ level: 'info', event: 'server_started', port: env.PORT }));
 });
 
