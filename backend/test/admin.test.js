@@ -13,8 +13,9 @@ const config = {
 const adminId = '00000000-0000-4000-8000-000000000001';
 const userId = '00000000-0000-4000-8000-000000000002';
 const onboardingId = '00000000-0000-4000-8000-000000000003';
+const accountId = '00000000-0000-4000-8000-000000000004';
 
-async function createHarness() {
+async function createHarness({ onboardingStatus = 'SUBMITTED' } = {}) {
   const users = [
     { id: adminId, email: 'admin@example.com', displayName: 'Admin', role: 'ADMIN', isActive: true, createdAt: new Date() },
     { id: userId, email: 'user@example.com', displayName: 'User', role: 'USER', isActive: true, createdAt: new Date() }
@@ -26,14 +27,28 @@ async function createHarness() {
     userId,
     firstName: 'Ada',
     lastName: 'Lovelace',
-    status: 'SUBMITTED',
+    status: onboardingStatus,
     createdAt: new Date(),
     submittedAt: new Date(),
     user: { email: 'user@example.com', displayName: 'User' }
   };
   const logs = [];
+  const account = {
+    id: accountId,
+    accountNumber: 'BVTESTACCOUNT00000001',
+    ownerId: userId,
+    balance: '0.00',
+    currency: 'INR',
+    status: 'ACTIVE',
+    createdAt: new Date()
+  };
   const prisma = {
-    $queryRaw: async () => [{ '?column?': 1 }],
+    $queryRaw: async (query) => {
+  if (query[0].includes('create_customer_account')) {
+    return [{ accountId }];
+  }
+  return [{ '?column?': 1 }];
+},
     $transaction: async (operation) => operation(prisma),
     user: {
       findUnique: async ({ where }) => users.find((user) => user.id === where.id || user.email === where.email) ?? null,
@@ -55,6 +70,9 @@ async function createHarness() {
         Object.assign(onboarding, data);
         return { count: 1 };
       }
+    },
+    account: {
+      findUnique: async ({ where }) => where.id === accountId ? account : null
     },
     auditLog: {
       create: async ({ data }) => logs.push(data),
@@ -89,6 +107,7 @@ describe('administrator APIs', () => {
     assert.equal(adminLogin.body.user.role, 'ADMIN');
     assert.equal(userLogin.status, 401);
   });
+
 
   it('rejects unauthenticated and non-admin access', async () => {
     const { app, users } = await createHarness();
@@ -139,5 +158,32 @@ describe('administrator APIs', () => {
       .send({ isActive: false });
 
     assert.equal(response.status, 409);
+  });
+  it('allows an administrator to create an account for an approved customer', async () => {
+    const { app, users } = await createHarness({ onboardingStatus: 'APPROVED' });
+    const adminToken = await tokenFor(users.find((user) => user.id === adminId));
+
+    const response = await (await import('supertest')).default(app)
+      .post(`/api/admin/users/${userId}/accounts`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ currency: 'INR' });
+
+    assert.equal(response.status, 201);
+    assert.equal(response.body.account.ownerId, userId);
+    assert.equal(response.body.account.balance, '0.00');
+    assert.equal(response.body.account.currency, 'INR');
+    assert.equal(response.body.account.status, 'ACTIVE');
+  });
+
+  it('rejects normal users from creating customer accounts', async () => {
+    const { app, users } = await createHarness({ onboardingStatus: 'APPROVED' });
+    const userToken = await tokenFor(users.find((user) => user.id === userId));
+
+    const response = await (await import('supertest')).default(app)
+      .post(`/api/admin/users/${userId}/accounts`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ currency: 'INR' });
+
+    assert.equal(response.status, 403);
   });
 });

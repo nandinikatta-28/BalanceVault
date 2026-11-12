@@ -1,24 +1,26 @@
 # Threat Model
-
 ## Scope and Assets
-
-The backend stores authentication credentials, account-holder onboarding data, role assignments, and audit events. It does not hold balances or move money. PostgreSQL, Redis, environment secrets, and administrator accounts are security-critical dependencies.
-
+BalanceVault handles user credentials, customer onboarding data, account records, transfers, balances, double-entry ledger records, and audit events. PostgreSQL, Redis, environment secrets, and administrator accounts are security-critical dependencies.
+The application includes database-defined financial integrity controls. Live PostgreSQL enforcement and production deployment have not yet been verified.
 ## Threats and Controls
-
 | Threat | Controls | Residual risk |
 | --- | --- | --- |
-| Password theft or credential stuffing | Argon2id hashes, generic login errors, strict password length, Redis-backed IP rate limits, short-lived bearer tokens. | No MFA, breached-password screening, device risk analysis, or refresh-token rotation is implemented. |
-| Public administrator escalation | Registration schema rejects extra fields; no admin-registration API; bootstrap requires owner-role privileges and is idempotent; runtime DB grants exclude role writes. | Compromise of the owner credentials or a database superuser can create administrators. |
-| Cross-account access / IDOR | Self-service onboarding queries derive `userId` from a verified token; admin routes require a live DB-backed `ADMIN` role. | Administrative account compromise exposes onboarding data. |
-| Stolen or stale token | HS256 verification with issuer/audience/expiry checks; role and active state are reloaded from PostgreSQL on every protected request; 15-minute lifetime. | There is no refresh, session registry, or explicit token revocation list. Deactivation blocks the next request. |
-| Audit event tampering | Audit writes share transactions with covered actions; app exposes only admin reads; runtime DB role cannot update/delete audit rows. | Trusted database owners/superusers can change grants or data. External immutable log shipping is not implemented. |
-| PII/password/token leakage | Password hashes are excluded from responses; request bodies and tokens are not logged; audit metadata is allowlisted by callers and excludes submitted PII; internal error responses are generic. | Database backups, host logs, and infrastructure telemetry need separate access controls and retention policies. |
-| SQL injection | Prisma parameterized queries; no user-controlled raw SQL in request handlers; input schemas reject unknown fields. | Database and ORM dependencies still require regular updates and review. |
-| PostgreSQL/Redis outage | Readiness checks both dependencies; structured error middleware; Redis-backed limits fail closed instead of silently switching to process-local state. | API requests requiring Redis can return 500 until service recovery; no circuit breaker or automatic in-memory fallback is provided. |
-
+| Password theft or credential stuffing | Argon2id password hashes, generic login errors, password validation, Redis-backed IP rate limits, and short-lived bearer tokens. | No MFA, breached-password screening, device risk analysis, or refresh-token rotation is implemented. |
+| Public administrator escalation | Registration rejects unexpected fields; no public admin-registration API; first-admin bootstrap requires owner-role privileges; runtime database grants exclude role updates. | Compromise of owner credentials or a database superuser can create administrators. |
+| Cross-account access / IDOR | Customer account queries are scoped to the authenticated user; transfer requests validate sender ownership; admin routes require a live database-backed ADMIN role. | Administrative account compromise or incorrect database grants could expose customer information. |
+| Unauthorized or invalid transfers | Transfer execution validates the active user, sender ownership, account status, currency compatibility, and positive transfer amount. | Database function behavior still requires verification against a running PostgreSQL instance. |
+| Overdraft and concurrent transfer races | The transfer function locks both accounts in a consistent order and checks available balance during the debit operation. Account balances have a non-negative database constraint. | Concurrency and overdraft behavior have not been verified against a live PostgreSQL database. |
+| Duplicate or replayed transfers | Idempotency keys and request hashes prevent duplicate execution; reuse of a key with different request data is rejected. | Persistence and concurrent replay behavior require live database integration testing. |
+| Inconsistent double-entry records | Deferred database validation requires one matching DEBIT and one CREDIT entry for each completed transfer, with matching accounts, amount, and currency. | Trigger enforcement has not yet been verified in a live database. |
+| Ledger tampering | A database trigger prevents ledger-entry updates and deletes. Runtime grants exclude direct ledger mutation. | Trusted database owners and superusers can alter data, triggers, or privileges. External immutable log shipping is not implemented. |
+| Stolen or stale token | HS256 verification checks issuer, audience, and expiry; role and active state are reloaded from PostgreSQL on every protected request; token lifetime is 15 minutes. | No refresh, session registry, or explicit token revocation list is implemented. Deactivation blocks subsequent protected requests. |
+| Audit event tampering | Audit writes are included in covered database transactions; the runtime role cannot update or delete audit rows; the application exposes administrative audit reads. | Database owners and superusers remain trusted. External immutable audit storage is not implemented. |
+| PII, password, or token leakage | Password hashes are excluded from responses; request bodies and tokens are not logged; audit metadata is allowlisted and excludes submitted PII; internal error responses are generic. | Database backups, host logs, and infrastructure telemetry need separate access controls and retention policies. |
+| SQL injection | Prisma parameterized queries, controlled database functions, and input schemas that reject unexpected fields. | Database and ORM dependencies still require regular updates and review. |
+| PostgreSQL or Redis outage | Readiness checks both dependencies; structured error middleware; Redis-backed limits fail closed instead of silently switching to process-local state. | Requests requiring Redis can fail until recovery; no circuit breaker or automatic in-memory fallback is provided. |
 ## Operational Requirements
-
-Keep database owner/bootstrap credentials and JWT secrets in a managed secret store. Restrict PostgreSQL network access, encrypt backups, retain Redis availability for rate limiting, rotate secrets through a planned deployment, monitor readiness, and restrict access to logs and audit data. Apply dependency updates and run both unit and service-backed integration tests before deployment.
-
-This threat model is scoped to the challenge backend and is not a production financial-services security assessment.
+Keep database owner/bootstrap credentials and JWT secrets in a managed secret store. Restrict PostgreSQL network access, encrypt backups, retain Redis availability for rate limiting, rotate secrets through a planned deployment, monitor readiness, and restrict access to logs and audit data.
+Before deployment, apply migrations and runtime grants, run unit and service-backed integration tests, and verify transfer concurrency, idempotency, overdraft prevention, double-entry validation, and ledger immutability against a dedicated PostgreSQL test database.
+## Verification Limitations
+Automated API tests currently use dependency stubs or mocks. PostgreSQL role-permission and Redis-backed integration checks require their respective services and dedicated test configuration. Passing mocked tests does not establish live database enforcement or production readiness.
+This threat model describes the challenge implementation and is not a production financial-services security assessment.

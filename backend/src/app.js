@@ -3,6 +3,8 @@ import express from 'express';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/error-handler.js';
 import { createAdminRouter } from './routes/admin.routes.js';
+import { createAccountsRouter } from './routes/accounts.routes.js';
+import { createTransfersRouter } from './routes/transfers.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createRateLimiters } from './middleware/rate-limit.js';
 import { createAuthRouter } from './routes/auth.routes.js';
@@ -32,6 +34,8 @@ export function createApp({ prisma, redis, config, rateLimiters }) {
   app.use('/api/auth', createAuthRouter({ prisma, config, authLimiter: limits.auth }));
   app.use('/api/onboarding', createOnboardingRouter({ prisma, config }));
   app.use('/api/admin', createAdminRouter({ prisma, config, authLimiter: limits.auth }));
+  app.use('/api/accounts', createAccountsRouter({ prisma, config }));
+  app.use('/api/transfers', createTransfersRouter({ prisma, config }));
   app.use((request, response) => {
     response.status(404).json({ error: 'Not found', requestId: request.id });
   });

@@ -40,6 +40,19 @@ Users cannot select or address another user's onboarding ID through these routes
 
 First-admin creation is deliberately not an API operation. See the bootstrap instructions in [README.md](README.md).
 
+## Customer Accounts
+| Method | Path | Access | Request / behavior |
+| --- | --- | --- | --- |
+| GET | `/api/accounts` | Authenticated | Returns only accounts belonging to the authenticated user. |
+| POST | `/api/admin/users/:userId/accounts` | Admin | Creates an account for an active customer with approved onboarding. Request: `{ "currency": "INR" }`. Currency defaults to INR. |
+## Transfers
+| Method | Path | Access | Request / behavior |
+| --- | --- | --- | --- |
+| GET | `/api/transfers` | Authenticated USER | Returns the caller's incoming and outgoing transfers, newest first, limited to 50 records. Includes associated ledger entries. |
+| POST | `/api/transfers` | Authenticated USER | Initiates a transfer using `{ "senderAccountId", "receiverAccountId", "amount", "currency" }`. Requires an `Idempotency-Key` header containing 1-128 permitted characters. Returns HTTP 201 on success. |
+Transfer amounts must be positive decimal strings with up to two decimal places. Currency must be a three-letter uppercase code. The sender account must belong to the authenticated user. Account status, currency compatibility, and sufficient balance are checked by the database transfer function.
+Repeated requests with the same idempotency key and identical request data return the existing transfer. Reusing the key with different request data is rejected with HTTP 409.
+Transfer records include associated DEBIT and CREDIT ledger entries. The database migration defines transaction-level double-entry validation and prevents ledger entry updates and deletions.
 ## Errors and Limits
 
 Responses use `{ "error": "...", "requestId": "..." }`. Common statuses are 400 for invalid input, 401 for missing/invalid credentials, 403 for insufficient role, 404 for a missing resource, 409 for a conflicting state, 429 for rate limiting, and 500 for an internal or dependency failure. Internal errors do not include database details.

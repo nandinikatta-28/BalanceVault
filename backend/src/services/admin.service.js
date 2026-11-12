@@ -64,3 +64,28 @@ export async function reviewOnboarding(prisma, actor, onboardingId, decision, re
     return onboarding;
   });
 }
+
+export async function createCustomerAccount(prisma, actor, userId, currency = 'INR') {
+  const rows = await prisma.$queryRaw`
+    SELECT public.create_customer_account(
+      ${actor.id}::uuid,
+      ${userId}::uuid,
+      ${currency}::char(3)
+    ) AS "accountId"
+  `;
+
+  const account = await prisma.account.findUnique({
+    where: { id: rows[0].accountId },
+    select: {
+      id: true,
+      accountNumber: true,
+      ownerId: true,
+      balance: true,
+      currency: true,
+      status: true,
+      createdAt: true
+    }
+  });
+
+  return account;
+}

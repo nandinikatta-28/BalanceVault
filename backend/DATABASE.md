@@ -34,9 +34,28 @@ Set `MIGRATION_DATABASE_URL` to the owner login and `DATABASE_URL` to `balanceva
 
 The runtime role does not receive table deletion, audit update/delete, or role-update privileges. The application uses soft deactivation rather than deleting users. Database owners and superusers remain trusted operators and can alter data or grants; these privileges are not claimed to be immutable against a database owner.
 
+## Financial Schema
+The financial schema is added by `prisma/migrations/20261111000000_financial_ledger/migration.sql`.
+| Table | Purpose and constraints |
+| --- | --- |
+| `accounts` | Customer-owned accounts with unique account numbers, currency, status, and non-negative balance constraints. |
+| `transfers` | Records transfer requests, sender and receiver accounts, positive amounts, currency, status, and idempotency keys. |
+| `ledger_entries` | Double-entry accounting records containing account, DEBIT/CREDIT type, positive amount, currency, and timestamp. |
+### Transfer Integrity
+The database migration defines `public.execute_account_transfer(...)` as a `SECURITY DEFINER` function with a restricted search path. It:
+- Validates the active user, sender ownership, account status, currency compatibility, and positive transfer amount.
+- Uses an idempotency key and request hash to prevent duplicate execution and reject reuse with different request data.
+- Locks both accounts in a consistent order before changing balances.
+- Checks available balance during the debit operation to prevent overdrafts.
+- Creates one DEBIT and one CREDIT ledger entry and marks the transfer completed.
+- Writes a corresponding audit event within the transaction.
+A deferred constraint trigger validates completed transfers at transaction commit: each must have exactly two matching ledger entries, one debit and one credit, for the correct accounts, amount, and currency.
+A separate trigger prevents updates and deletes on ledger entries. The application runtime role is not granted direct balance updates or direct transfer creation privileges; transfer execution is performed through the database function.
+The migration also defines `public.create_customer_account(...)`, which validates the administrator, customer, and approved onboarding state before creating an account and recording an audit event.
+
 ## Transactions
 
-Registration plus its audit event, onboarding changes plus their audit events, admin changes plus their audit events, and first-admin creation plus its audit event are transactional. First-admin initialization also takes a PostgreSQL transaction-scoped advisory lock to serialize concurrent bootstrap invocations.
+Transfer execution and customer account creation, including their audit events, are performed within database transactions. Registration plus its audit event, onboarding changes plus their audit events, admin changes plus their audit events, and first-admin creation plus its audit event are transactional. First-admin initialization also takes a PostgreSQL transaction-scoped advisory lock to serialize concurrent bootstrap invocations.
 
 ## Integration Checks
 

@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -24,48 +25,136 @@ enum OnboardingStatus {
   @@map("onboarding_status")
 }
 
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+
+  @@map("account_status")
+}
+
+enum TransferStatus {
+  PENDING
+  COMPLETED
+  FAILED
+
+  @@map("transfer_status")
+}
+
+enum LedgerEntryType {
+  DEBIT
+  CREDIT
+
+  @@map("ledger_entry_type")
+}
+
 model User {
-  id                    String       @id @default(uuid()) @db.Uuid
-  email                 String       @unique @db.VarChar(320)
-  passwordHash          String       @db.VarChar(255)
-  displayName           String       @db.VarChar(120)
-  role                  AccessRole   @default(USER)
-  isActive              Boolean      @default(true)
-  createdAt             DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt             DateTime     @updatedAt @db.Timestamptz(6)
-  onboarding            Onboarding?
-  auditEvents           AuditLog[]   @relation("AuditActor")
-  reviewedOnboardings   Onboarding[] @relation("OnboardingReviewer")
+  id                  String       @id @default(uuid()) @db.Uuid
+  email               String       @unique @db.VarChar(320)
+  passwordHash        String       @db.VarChar(255)
+  displayName         String       @db.VarChar(120)
+  role                AccessRole   @default(USER)
+  isActive            Boolean      @default(true)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @db.Timestamptz(6)
+
+  onboarding          Onboarding?
+  auditEvents         AuditLog[]   @relation("AuditActor")
+  reviewedOnboardings Onboarding[] @relation("OnboardingReviewer")
+
+  accounts            Account[]    @relation("AccountOwner")
+  initiatedTransfers  Transfer[]   @relation("TransferInitiator")
 
   @@index([role, isActive])
   @@map("users")
 }
 
 model Onboarding {
-  id             String           @id @default(uuid()) @db.Uuid
-  userId         String           @unique @db.Uuid
-  firstName      String           @db.VarChar(80)
-  lastName       String           @db.VarChar(80)
-  phone          String           @db.VarChar(32)
-  dateOfBirth    DateTime         @db.Date
-  addressLine1   String           @db.VarChar(160)
-  addressLine2   String?          @db.VarChar(160)
-  city           String           @db.VarChar(100)
-  region         String           @db.VarChar(100)
-  postalCode     String           @db.VarChar(20)
-  countryCode    String           @db.Char(2)
-  status         OnboardingStatus @default(DRAFT)
-  submittedAt    DateTime?        @db.Timestamptz(6)
-  reviewedAt     DateTime?        @db.Timestamptz(6)
-  reviewerId     String?          @db.Uuid
-  reviewNote     String?          @db.VarChar(500)
-  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime         @updatedAt @db.Timestamptz(6)
-  user           User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  reviewer       User?            @relation("OnboardingReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @unique @db.Uuid
+  firstName    String           @db.VarChar(80)
+  lastName     String           @db.VarChar(80)
+  phone        String           @db.VarChar(32)
+  dateOfBirth  DateTime         @db.Date
+  addressLine1 String           @db.VarChar(160)
+  addressLine2 String?          @db.VarChar(160)
+  city         String           @db.VarChar(100)
+  region       String           @db.VarChar(100)
+  postalCode   String           @db.VarChar(20)
+  countryCode  String           @db.Char(2)
+  status       OnboardingStatus @default(DRAFT)
+  submittedAt  DateTime?        @db.Timestamptz(6)
+  reviewedAt   DateTime?        @db.Timestamptz(6)
+  reviewerId   String?          @db.Uuid
+  reviewNote   String?          @db.VarChar(500)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(6)
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reviewer     User?            @relation("OnboardingReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
   @@map("onboardings")
+}
+
+model Account {
+  id          String        @id @default(uuid()) @db.Uuid
+  accountNumber String      @unique @db.VarChar(24)
+  ownerId     String        @db.Uuid
+  balance     Decimal       @default(0) @db.Decimal(19, 2)
+  currency    String        @default("INR") @db.Char(3)
+  status      AccountStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
+
+  owner            User          @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  debitTransfers   Transfer[]    @relation("TransferSender")
+  creditTransfers  Transfer[]    @relation("TransferReceiver")
+  ledgerEntries    LedgerEntry[]
+
+  @@index([ownerId, status])
+  @@map("accounts")
+}
+
+model Transfer {
+  id              String         @id @default(uuid()) @db.Uuid
+  initiatedById   String         @db.Uuid
+  senderAccountId String         @db.Uuid
+  receiverAccountId String       @db.Uuid
+  amount          Decimal        @db.Decimal(19, 2)
+  currency        String         @db.Char(3)
+  status          TransferStatus @default(PENDING)
+  idempotencyKey  String         @db.VarChar(128)
+  requestHash     String         @db.Char(64)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(6)
+
+  initiatedBy     User           @relation("TransferInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  sender          Account        @relation("TransferSender", fields: [senderAccountId], references: [id], onDelete: Restrict)
+  receiver        Account        @relation("TransferReceiver", fields: [receiverAccountId], references: [id], onDelete: Restrict)
+  ledgerEntries   LedgerEntry[]
+
+  @@unique([initiatedById, idempotencyKey])
+  @@index([senderAccountId, createdAt])
+  @@index([receiverAccountId, createdAt])
+  @@index([initiatedById, createdAt])
+  @@map("transfers")
+}
+
+model LedgerEntry {
+  id         String          @id @default(uuid()) @db.Uuid
+  transferId String          @db.Uuid
+  accountId  String          @db.Uuid
+  entryType  LedgerEntryType
+  amount     Decimal         @db.Decimal(19, 2)
+  currency   String          @db.Char(3)
+  createdAt  DateTime        @default(now()) @db.Timestamptz(6)
+
+  transfer   Transfer        @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  account    Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@unique([transferId, entryType])
+  @@index([accountId, createdAt])
+  @@map("ledger_entries")
 }
 
 model AuditLog {
@@ -76,6 +165,7 @@ model AuditLog {
   resourceId   String?  @db.VarChar(100)
   metadata     Json     @default("{}")
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
   actor        User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])

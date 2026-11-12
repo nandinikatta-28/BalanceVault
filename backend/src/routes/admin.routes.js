@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createAuthentication, requireRole } from '../middleware/authentication.js';
 import { recordAuditEvent } from '../services/audit.service.js';
 import { authenticateUser, createAccessToken } from '../services/auth.service.js';
-import { reviewOnboarding, setUserActive } from '../services/admin.service.js';
+import { createCustomerAccount, reviewOnboarding, setUserActive } from '../services/admin.service.js';
 
 const loginSchema = z.object({
   email: z.string().trim().email().max(320).transform((email) => email.toLowerCase()),
@@ -16,6 +16,9 @@ const paginationSchema = z.object({
 }).strict();
 
 const userStatusSchema = z.object({ isActive: z.boolean() }).strict();
+const createAccountSchema = z.object({
+  currency: z.string().regex(/^[A-Z]{3}$/).default('INR')
+}).strict();
 const onboardingQuerySchema = paginationSchema.extend({
   status: z.enum(['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED']).optional()
 }).strict();
@@ -73,6 +76,19 @@ export function createAdminRouter({ prisma, config, authLimiter }) {
     const { isActive } = userStatusSchema.parse(request.body);
     const user = await setUserActive(prisma, request.auth, userId, isActive);
     response.json({ user });
+  });
+  router.post('/users/:userId/accounts', async (request, response) => {
+    const userId = z.string().uuid().parse(request.params.userId);
+    const { currency } = createAccountSchema.parse(request.body);
+
+    const account = await createCustomerAccount(
+      prisma,
+      request.auth,
+      userId,
+      currency
+    );
+
+    response.status(201).json({ account });
   });
 
   router.get('/onboardings', async (request, response) => {

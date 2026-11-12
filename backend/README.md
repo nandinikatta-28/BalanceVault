@@ -2,7 +2,7 @@
 
 Standalone Express API for account registration, onboarding, administration, and audit access. This project implements the requirements supplied in the workspace prompt. The official Snovasys challenge statement was not included, so any additional challenge-specific behavior remains unverified.
 
-This is a hiring-challenge backend, not a production financial service. It does not implement balances, payments, transfers, or real-money operations.
+This is a hiring-challenge implementation, not a production financial service.
 
 ## Architecture
 

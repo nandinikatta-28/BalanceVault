@@ -1,16 +1,23 @@
 # AI Usage Record
 
-This record covers the BalanceVault backend work in the 2026-11-10 coding session. GitHub Copilot was used to inspect the empty backend directory, propose the module layout, draft and revise implementation code, and create focused tests and documentation. The implementation was based on the requirements supplied in the user prompt; the official Snovasys statement itself was not present in the workspace and was not independently verified.
+This record covers the BalanceVault implementation and documentation work performed on 2026-11-10 and 2026-11-11. GitHub Copilot was used to inspect the empty backend directory, propose the module layout, draft and revise implementation code, and create focused tests and documentation. The implementation was developed using the available project requirements and subsequent clarification of the Snovasys challenge requirements.
 
 ## Work and Verification
 
-- Started with a standalone JavaScript/ESM Express project in `backend/`; no frontend files were created.
-- Added the Prisma schema and initial PostgreSQL migration, authentication, onboarding, admin APIs, first-admin bootstrap, audit logging, rate limits, health checks, and documentation incrementally.
-- Ran the focused test suite after each module. Final unit result for this session: 20 passed, 0 failed.
-- Added optional PostgreSQL-role and real-Redis integration tests. They were skipped because no service URLs/services were available in the workspace.
+- The project includes a JavaScript/ESM Express backend in `backend/` and a React/Vite frontend in `frontend/`.
+- Added authentication, onboarding, admin APIs, first-admin bootstrap, audit logging, rate limits, health checks, customer accounts, transfer APIs, and financial database migrations. The financial migration defines transfer execution, idempotency, double-entry validation, account locking, and ledger immutability.
+- Ran the focused test suite after each module. Latest reported backend test result: 30 passed, 0 failed. Transfer API tests use mocked database dependencies.
+- PostgreSQL-role and Redis-backed integration tests remain unverified because the required services and test database configuration were unavailable.
 - Resolved the reported high-severity `deepmerge-ts` advisory with a tested npm override; `npm audit` then reported zero vulnerabilities, and Prisma validation/client generation succeeded.
 
-## Mistakes and Corrections
+## Subsequent Financial Module and Documentation Work
+- Added customer account retrieval and administrator-controlled customer account creation.
+- Added authenticated customer transfer creation and transfer history APIs.
+- Added a financial database migration defining accounts, transfers, ledger entries, database transfer execution, idempotency checks, double-entry validation, and ledger mutation protection.
+- Added transfer API tests covering authentication, role restrictions, invalid amounts, idempotency-key validation, successful mocked execution, and user-scoped transfer history.
+- Updated `API.md`, `DATABASE.md`, and `THREATS.md` to describe the financial functionality and its security limitations.
+- ChatGPT assisted with implementation guidance, code review, test troubleshooting, and documentation updates during this subsequent work.
+- The financial migration and database functions have not been verified against a running PostgreSQL instance. Passing mocked API tests does not establish live database enforcement, concurrency safety, or Redis integration.## Mistakes and Corrections
 
 - The first `npm install` ran from the repository root and failed because `package.json` is inside `backend/`; reran from the backend directory.
 - The initial shared error handler treated Zod validation failures as 500; the role-escalation test exposed it, and validation errors were changed to 400.
@@ -28,4 +35,4 @@ No human review or successful real PostgreSQL/Redis run is claimed here. The ski
 - The backend does not configure CORS. The Vite development server now proxies `/api` and `/health` to port 3000, avoiding a frontend dependency on a new backend endpoint or CORS change. Production hosting still needs a same-origin reverse proxy or a separately configured backend CORS policy.
 - Installed frontend dependencies; `npm audit` reported zero vulnerabilities. `npm run build` succeeded. The sign-in and registration states rendered in the browser at desktop and mobile widths. Authenticated API workflows remain unverified because backend database authentication/migration availability is unresolved.
 - An initial frontend install task ran from the repository root and failed to locate `package.json`; it was corrected to change into `frontend/`, after which installation and build succeeded.
-- No Git commit was created: the workspace has previously reported that `E:\BalanceVault` is not a Git repository. Initializing a repository or creating a nested repository was not done implicitly.
+- The project is maintained in the GitHub repository at https://github.com/nandinikatta-28/BalanceVault. Changes made during subsequent sessions still need to be reviewed, committed, and pushed as appropriate.

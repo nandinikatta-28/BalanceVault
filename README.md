@@ -1,72 +1,30 @@
 # BalanceVault
 
-BalanceVault is a full-stack account management application with a React frontend and an Express.js backend.
+BalanceVault is a full-stack account management and financial transaction application built with React, Express.js, PostgreSQL, Prisma, and Redis.
 
-## Technology Stack
+This is a fresher hiring-challenge implementation, not a production financial service.
 
-**Frontend**
-- React
-- Vite
-- JavaScript
+## Features
+- User registration and authentication.
+- Role-based access control.
+- Customer onboarding and account management.
+- Customer-to-customer transfers.
+- Idempotency and double-entry ledger controls.
+- Transaction and audit history.
+- Administrator operations.
+- Redis-backed rate limiting.
 
-**Backend**
-- Node.js
-- Express.js
-- Prisma ORM
-- PostgreSQL
-- Redis
-- JWT authentication
+## Testing and Verification
+- Latest reported backend test run: 30 passed, 0 failed.
+- Database-dependent API tests use mocks or stubs.
+- Live PostgreSQL and Redis integration checks remain unverified.
+- Live transaction enforcement and concurrency safety remain to be verified.
 
-## Project Structure
-
-```text
-BalanceVault/
-├── backend/
-│   ├── prisma/
-│   ├── src/
-│   ├── test/
-│   ├── test-utils/
-│   └── README.md
-├── frontend/
-│   ├── src/
-│   └── README.md
-├── .gitignore
-└── README.md
-```
-
-## Main Components
-
-- Account registration and authentication
-- User onboarding
-- Administrative functionality
-- Audit access
-- API endpoints and health checks
-- Database schema and migrations
-- Rate limiting and security middleware
-
-## Setup
-
-1. Clone the repository.
-2. Install backend and frontend dependencies.
-3. Configure environment variables using the provided `.env.example` files.
-4. Set up PostgreSQL and Redis.
-5. Apply the Prisma database migrations.
-6. Start the backend and frontend applications.
-
-Refer to `backend/README.md` and `frontend/README.md` for detailed setup instructions.
-
-## Testing
-
-The backend includes automated unit and integration tests.
-
-**Verification status:** 20 tests passed in the reported test run. PostgreSQL and Redis integration tests were not executed because the required services were unavailable during that run.
-
-## Security
-
-- Environment files and secrets are excluded from Git.
-- Example environment files are provided for configuration.
-- This project is an academic/hiring challenge implementation and should not be treated as a production financial service without further security review.
+## Documentation
+- backend/API.md
+- backend/DATABASE.md
+- backend/THREATS.md
+- backend/PROMPTS.md
 
 ## Repository
-
 https://github.com/nandinikatta-28/BalanceVault
